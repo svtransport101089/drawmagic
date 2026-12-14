@@ -3,10 +3,24 @@ import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useRouter } from '../context/RouterContext';
 
-function formatAuthError(err: unknown): string {
+import firebaseConfig from '../../firebase-applet-config.json';
+
+function formatAuthError(err: unknown, provider: 'google' | 'email'): string {
   const code = (err as { code?: string })?.code || '';
-  if (code === 'auth/operation-not-allowed') {
-    return 'Email/Password sign-in is not enabled yet in Firebase Console. Sign in with Google below, or enable Email/Password under Firebase Console → Authentication → Sign-in method.';
+  const msg = err instanceof Error ? err.message : String(err || '');
+
+  if (code === 'auth/operation-not-allowed' || msg.includes('auth/operation-not-allowed')) {
+    if (provider === 'google') {
+      return `Google Sign-In is not enabled yet in Firebase Console. Open Firebase Console (project: ${firebaseConfig.projectId}) → Authentication → Sign-in method → Enable Google and select a support email.`;
+    }
+    return `Email/Password sign-in is not enabled yet in Firebase Console. Open Firebase Console (project: ${firebaseConfig.projectId}) → Authentication → Sign-in method → Enable Email/Password.`;
+  }
+  if (code === 'auth/unauthorized-domain' || msg.includes('auth/unauthorized-domain')) {
+    const host = typeof window !== 'undefined' ? window.location.hostname : 'this domain';
+    return `Domain "${host}" is not authorized yet in Firebase Authentication. Add "${host}" under Firebase Console → Authentication → Settings → Authorized domains.`;
+  }
+  if (code === 'auth/popup-blocked' || msg.includes('auth/popup-blocked')) {
+    return 'Browser popup was blocked. Please allow popups for this site and try signing in with Google again.';
   }
   if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
     return 'Invalid email or password. Please check your credentials and try again.';
@@ -20,7 +34,52 @@ function formatAuthError(err: unknown): string {
   if (code === 'auth/popup-closed-by-user') {
     return 'Sign-in popup was closed before finishing.';
   }
-  return err instanceof Error ? err.message : 'Authentication failed. Please try again.';
+  return msg || 'Authentication failed. Please try again.';
+}
+
+function AuthErrorBanner({ error }: { error: string }) {
+  const [copied, setCopied] = useState(false);
+  const needsDomainFix = error.includes('Authorized domains');
+  const currentHost = typeof window !== 'undefined' ? window.location.hostname : '';
+
+  const copyHost = async () => {
+    if (!currentHost) return;
+    try {
+      await navigator.clipboard.writeText(currentHost);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // ignore
+    }
+  };
+
+  return (
+    <div className="mt-4 p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 space-y-2 text-xs text-red-700 dark:text-red-300">
+      <div className="flex items-start gap-2">
+        <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+        <span>{error}</span>
+      </div>
+      {needsDomainFix && currentHost ? (
+        <div className="pl-6 flex flex-wrap items-center gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => void copyHost()}
+            className="px-2.5 py-1 rounded bg-white dark:bg-slate-900 border border-red-300 dark:border-red-800 text-red-800 dark:text-red-200 font-semibold cursor-pointer"
+          >
+            {copied ? 'Copied domain!' : `Copy "${currentHost}"`}
+          </button>
+          <a
+            href={`https://console.firebase.google.com/project/${firebaseConfig.projectId}/authentication/settings`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline font-semibold"
+          >
+            Open Authorized Domains
+          </a>
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 export function LoginPage() {
@@ -57,7 +116,7 @@ export function LoginPage() {
       await signInWithGoogle();
       navigate('/dashboard');
     } catch (err) {
-      setError(formatAuthError(err));
+      setError(formatAuthError(err, 'google'));
     } finally {
       setBusy(false);
     }
@@ -86,7 +145,7 @@ export function LoginPage() {
         navigate('/dashboard');
       }
     } catch (err) {
-      setError(formatAuthError(err));
+      setError(formatAuthError(err, 'email'));
     } finally {
       setBusy(false);
     }
@@ -104,12 +163,7 @@ export function LoginPage() {
             : 'Enter your registered email address to receive a password reset link.'}
         </p>
 
-        {error ? (
-          <div className="mt-4 p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 flex items-start gap-2 text-xs text-red-700 dark:text-red-300">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{error}</span>
-          </div>
-        ) : null}
+        {error ? <AuthErrorBanner error={error} /> : null}
 
         {notice ? (
           <div className="mt-4 p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 flex items-start gap-2 text-xs text-emerald-700 dark:text-emerald-300">
@@ -241,7 +295,7 @@ export function RegisterPage() {
       await signInWithGoogle();
       navigate('/dashboard');
     } catch (err) {
-      setError(formatAuthError(err));
+      setError(formatAuthError(err, 'google'));
     } finally {
       setBusy(false);
     }
@@ -259,7 +313,7 @@ export function RegisterPage() {
       await registerWithEmail(name, email, password);
       navigate('/dashboard');
     } catch (err) {
-      setError(formatAuthError(err));
+      setError(formatAuthError(err, 'email'));
     } finally {
       setBusy(false);
     }
@@ -281,12 +335,7 @@ export function RegisterPage() {
           </div>
         ) : null}
 
-        {error ? (
-          <div className="mt-4 p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 flex items-start gap-2 text-xs text-red-700 dark:text-red-300">
-            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-            <span>{error}</span>
-          </div>
-        ) : null}
+        {error ? <AuthErrorBanner error={error} /> : null}
 
         <button
           type="button"

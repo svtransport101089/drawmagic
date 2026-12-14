@@ -26,7 +26,7 @@ DrawMagic is a ₹0-budget, browser-based drawing and kids colouring SaaS built 
 - **Admin Console (`/admin`)**:
   - Server-enforced via Firestore Security Rules (`parthi1010891@gmail.com` verified bootstrap or `/admins/{uid}` document in Firestore Console).
 - **Pricing (`/pricing`) & AI Art Generator (`/ai-studio`)**:
-  - Illustrative pricing tiers (`FREE ₹0`, `PRO ₹99/mo`, `CREATOR ₹299/mo`, `SCHOOL ₹999/mo`) with payment collection explicitly disabled for the ₹0 MVP.
+  - Plans (`FREE ₹0`, `PRO ₹99/mo`, `CREATOR ₹299/mo`, `SCHOOL ₹999/mo`) wired to server-side Razorpay order creation & HMAC-SHA256 verification in `server.ts` using `RAZORPAY_KEY_ID` and `RAZORPAY_KEY_SECRET` environment secrets.
   - AI Art Generator interface preview with generation disabled until a free permitted backend is available (no fake results or exposed API keys).
 
 ---
@@ -106,12 +106,15 @@ DrawMagic is a ₹0-budget, browser-based drawing and kids colouring SaaS built 
 
 ## Deploying on Vercel (Free Hobby Tier — Public Link for Anyone)
 
-This repository includes `vercel.json` pre-configured for React + Vite SPA routing (`dist` output and `/(.*) -> /index.html` rewrites), with zero manual environment variables required.
+This repository includes `vercel.json` and Vercel Serverless Functions under `api/payments/` pre-configured for both Vite SPA routing (`/((?!api/).*) -> /index.html`) and server-side Razorpay checkout (`/api/payments/status`, `/api/payments/create-order`, `/api/payments/verify`).
 
 1. Push this project to a GitHub repository (or install Vercel CLI: `npm install -g vercel`).
-2. Import the repository at https://vercel.com/new (or run `vercel --prod` in PowerShell).
-3. Vercel automatically detects `vercel.json` (`npm run build` → `dist`) and gives you a public URL (`https://<your-app>.vercel.app`) that anyone can open.
-4. **Enable Firebase Login on your Vercel URL:** Open **Firebase Console → Authentication → Settings → Authorized domains** and add `<your-app>.vercel.app`.
+2. Import the repository at https://vercel.com/new (or run `vercel --prod` in PowerShell). Vercel automatically detects `vercel.json` (`npm run build` → `dist`) and deploys `/api/payments/*` as serverless functions.
+3. **Add Razorpay Secrets in Vercel (for paid plans on `/pricing`):** Open **Vercel Project → Settings → Environment Variables** and add:
+   - `RAZORPAY_KEY_ID`
+   - `RAZORPAY_KEY_SECRET`
+   Then trigger a redeploy so the serverless functions pick them up.
+4. **Enable Firebase Login on your Vercel URL:** Open **Firebase Console → Authentication → Settings → Authorized domains** and add `<your-app>.vercel.app`, and verify Google / Email-Password are enabled under **Sign-in method**.
 
 ---
 
