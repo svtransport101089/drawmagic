@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /my-drawings
+Disallow: /admin
+
+Sitemap: /sitemap.xml

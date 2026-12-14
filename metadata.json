@@ -1,0 +1,8 @@
+{
+  "name": "DrawMagic",
+  "description": "DrawMagic — All-in-One Online Drawing & Creative SaaS Platform. Imagine. Draw. Create Magic.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
